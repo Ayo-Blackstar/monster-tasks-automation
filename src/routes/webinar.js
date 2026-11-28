@@ -13,7 +13,7 @@
 // so the self-booked one always wins.
 //
 // Custom Data keys the GHL Webhook actions can send (any left out are skipped):
-//   contact_id, first_name, last_name, full_name, email, phone, webinar, qualification,
+//   contact_id, first_name, last_name, full_name, email, phone, webinar, qualification, income, in_place,
 //   appointment_time, calendar, booked_by, utm_source, utm_medium, utm_campaign, utm_content, utm_term
 //
 // UTMs are read from (first one that has a value wins):
@@ -69,6 +69,7 @@ function wasSelfBooked(key) {
 // ---------- helpers ----------
 // GHL sends "{{...}}" literally, or an empty string, when a merge field has no value
 function clean(v) {
+  if (Array.isArray(v)) v = v.map((x) => clean(x)).filter(Boolean).join(', '); // tick-all answers
   if (v === undefined || v === null || typeof v === 'object') return '';
   const s = String(v).trim();
   if (!s || /^\{\{.*\}\}$/.test(s) || s === 'null' || s === 'undefined') return '';
@@ -115,6 +116,10 @@ function readBody(body = {}) {
     phone: pick('phone'),
     webinar: pick('webinar'),
     qualification: pick('qualification'),
+    // "What's your total monthly income right now, from all sources?"
+    income: pick('income'),
+    // "What do you already have in place?" (tick all) — GHL may send a list or comma text
+    inPlace: pick('in_place'),
     appointmentTime: pick('appointment_time', appt.startTime, calendarObj.startTime),
     calendar: pick('calendar', calendarObj.calendarName),
     bookedBy: pick('booked_by'),
@@ -147,6 +152,8 @@ function buildFields(body = {}) {
   if (d.phone) fields.push({ name: 'Phone', value: d.phone, inline: true });
   if (d.webinar) fields.push({ name: 'Webinar', value: d.webinar, inline: true });
   if (d.qualification) fields.push({ name: 'Which best describes you right now?', value: d.qualification.slice(0, 1024), inline: false });
+  if (d.income) fields.push({ name: 'Total Monthly Income', value: d.income.slice(0, 1024), inline: true });
+  if (d.inPlace) fields.push({ name: 'Already In Place', value: d.inPlace.slice(0, 1024), inline: true });
   fields.push({ name: 'ATTRIBUTION', value: d.utmLines || 'No UTM data', inline: false });
   return { fields, email: d.email, contactId: d.contactId };
 }
@@ -165,6 +172,8 @@ function buildBookedFields(body = {}) {
   if (d.bookedBy) fields.push({ name: 'Booked By', value: d.bookedBy, inline: true });
   fields.push({ name: 'Pipeline', value: 'Webinar Funnel → Appointment Booked', inline: true });
   if (d.qualification) fields.push({ name: 'Which best describes you right now?', value: d.qualification.slice(0, 1024), inline: false });
+  if (d.income) fields.push({ name: 'Total Monthly Income', value: d.income.slice(0, 1024), inline: true });
+  if (d.inPlace) fields.push({ name: 'Already In Place', value: d.inPlace.slice(0, 1024), inline: true });
   fields.push({ name: 'ATTRIBUTION', value: d.utmLines || 'No UTM data', inline: false });
   return { fields, d };
 }
